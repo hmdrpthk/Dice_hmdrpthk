@@ -1,13 +1,14 @@
 USE_INTEL = no
 HAS_AVX2 = yes
 
-BOOST=${BOOST_ROOT}
-EIGEN=./eigen/
-HDF5=${CURC_HDF5_ROOT}
-MKL=${MKLROOT}
+BOOST=/home/pathak/boost_1_88_0
+EIGEN=/home/pathak/software/eigen
+HDF5=/home/pathak/software/hdf5
 
-INCLUDE_MKL = -I$(MKL)/include
-LIB_MKL = -lblas -llapack #-L$(MKL)/lib/intel64/ -lmkl_intel_ilp64 -lmkl_gnu_thread -lmkl_core
+OPENBLAS = /home/pathak/software/openblas
+INCLUDE_BLAS = -I$(OPENBLAS)/include
+LIB_BLAS = -L$(OPENBLAS)/lib -lopenblas
+
 
 INCLUDE_BOOST = -I$(BOOST)/include #-I$(BOOST)
 LIB_BOOST = -L$(BOOST)/lib -L$(BOOST)/stage/lib
@@ -15,11 +16,11 @@ LIB_BOOST = -L$(BOOST)/lib -L$(BOOST)/stage/lib
 INCLUDE_HDF5 = -I$(HDF5)/include
 LIB_HDF5 = -L$(HDF5)/lib -lhdf5
 
-COMPILE_NUMERIC = no
+COMPILE_NUMERIC = yes
 
-FLAGS_BASE = -std=c++14 -O3 -g -w -fPIC -I. -I$(EIGEN) $(INCLUDE_BOOST) $(INCLUDE_HDF5)
+FLAGS_BASE = -std=c++14 -O3 -g -w -fPIC -I. -I$(EIGEN) $(INCLUDE_BOOST) $(INCLUDE_HDF5) $(INCLUDE_BLAS)
 #FLAGS_BASE = -std=c++14 -g -w -fPIC -I. -I$(EIGEN) $(INCLUDE_BOOST) $(INCLUDE_HDF5)
-LFLAGS_BASE = $(LIB_BOOST)
+LFLAGS_BASE = $(LIB_BOOST) $(LIB_BLAS)
 ifeq ($(HAS_AVX2), yes)
 	FLAGS_BASE += -march=core-avx2
 endif
@@ -32,20 +33,21 @@ ifeq ($(USE_INTEL), yes)
 else
 	FLAGS_BASE += -fopenmp -fpermissive
 	LFLAGS_BASE += -lrt
-	CXX = mpicxx
+        CC=mpicc
+	CXX=mpicxx
 endif
 
 FLAGS_SHCI = $(FLAGS_BASE) -I./SHCI
 FLAGS_ZDICE = $(FLAGS_BASE) -I./SHCI -DComplex
 FLAGS_ZSHCI = $(FLAGS_BASE) -I./ZSHCI -DComplex
 FLAGS_QMC = $(FLAGS_BASE) -I./VMC -I./utils -I./Wavefunctions  -I./FCIQMC 
-FLAGS_ICPT = $(FLAGS_QMC) $(INCLUDE_MKL) -I./ICPT -I./ICPT/StackArray
+FLAGS_ICPT = $(FLAGS_QMC) $(INCLUDE_BLAS) -I./ICPT -I./ICPT/StackArray
 
 LFLAGS_SHCI = $(LFLAGS_BASE) -lboost_mpi -lboost_serialization
 LFLAGS_ZDICE = $(LFLAGS_SHCI)
 LFLAGS_ZSHCI = $(LFLAGS_SHCI)
 LFLAGS_QMC = $(LFLAGS_SHCI) $(LIB_HDF5) -lboost_program_options -lboost_system -lboost_filesystem
-LFLAGS_ICPT = $(LFLAGS_QMC) $(LIB_MKL)
+LFLAGS_ICPT = $(LFLAGS_QMC) $(LIB_BLAS)
 
 GIT_HASH = `git rev-parse HEAD`
 COMPILE_TIME = `date`
@@ -248,7 +250,7 @@ obj/%.o: executables/%.cpp
 #endif 
 
 # all: VMC GFMC FCIQMC DQMC ICPT Dice ZDice2 ZSHCI
-all: VMC GFMC DQMC ICPT Dice ZDice2 ZSHCI MBE alllibs lib/libSHCIPostProcess.so
+all: VMC GFMC FCIQMC DQMC ICPT Dice ZDice2 ZSHCI MBE alllibs lib/libSHCIPostProcess.so
 
 alllibs:
 	gcc -O3 -fPIC -fopenmp -shared lib/icmpspt.c -o lib/libicmpspt.so
